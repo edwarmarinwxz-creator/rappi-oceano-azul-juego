@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Juego: Del Océano Rojo al Azul - Estilo 8-Bit</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: 'Courier New', monospace;
+            overflow: hidden;
+        }
+        canvas {
+            image-rendering: pixelated;
+            image-rendering: -moz-crisp-edges;
+            image-rendering: crisp-edges;
+            border: 4px solid #ff6f00;
+            background: #000;
+            box-shadow: 0 0 0 2px #fff, 0 0 0 4px #ff6f00;
+        }
+        #ui {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #00ff00;
+            font-size: 16px;
+            text-shadow: 2px 2px 0 #000;
+            background: #000;
+            padding: 5px 10px;
+            border: 2px solid #ff00ff;
+        }
+        #instructions {
+            position: absolute;
+            top: 50px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #ff00ff;
+            font-size: 14px;
+            text-shadow: 2px 2px 0 #000;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px;
+            border: 2px solid #00ff00;
+            text-align: center;
+            width: 300px;
+            z-index: 10;
+            display: block;
+        }
+        #game-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #ff00ff;
+            font-size: 14px;
+            text-shadow: 2px 2px 0 #000;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px;
+            border: 2px solid #00ff00;
+            text-align: center;
+            width: 400px;
+            display: none;
+            z-index: 10;
+        }
+        #controls {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #00ffff;
+            font-size: 12px;
+            background: #000;
+            padding: 5px;
+            border: 2px solid #ff6f00;
+            text-align: center;
+        }
+        #power-up-info {
+            position: absolute;
+            right: 10px;
+            top: 50px;
+            color: #ff00ff;
+            font-size: 10px;
+            text-shadow: 1px 1px 0 #000;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px;
+            border: 2px solid #00ff00;
+            width: 320px;
+            z-index: 10;
+        }
+        #power-up-info h3 {
+            margin: 0 0 10px;
+            font-size: 14px;
+            text-align: center;
+        }
+        #power-up-info ul {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+        #power-up-info li {
+            margin-bottom: 8px;
+        }
+        #power-up-info .color-box {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            margin-right: 5px;
+            vertical-align: middle;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+    <div id="ui">SCORE: 000 | PHASE: RED OCEAN | PATHS: 0/6</div>
+    <div id="instructions">
+        ¡NAVEGA CON RAPPI!<br>
+        Usa ARROWS/WASD para mover tu barco.<br>
+        Esquiva ROCAS blancas (competidores).<br>
+        Recoge BOYAS doradas (ideas innovadoras).<br>
+        ¡Atrapa POWER-UPS (6 Vías) para ventajas!<br>
+        Llega a 150 puntos con las 6 Vías para conquistar el OCÉANO AZUL!
+    </div>
+    <div id="game-message"></div>
+    <div id="controls">ARROWS/WASD TO SAIL | R TO RESTART</div>
+    <div id="power-up-info">
+        <h3>6 VÍAS OCÉANO AZUL</h3>
+        <ul>
+            <li><span class="color-box" style="background: #00ff00;"></span>Explorar industrias alternativas: Escudo 10s</li>
+            <li><span class="color-box" style="background: #00ffff;"></span>Explorar grupos estratégicos: Rocas lentas 10s</li>
+            <li><span class="color-box" style="background: #ffff00;"></span>Explorar cadena de compradores: Velocidad x2 10s</li>
+            <li><span class="color-box" style="background: #ff6600;"></span>Explorar ofertas complementarias: Boya extra</li>
+            <li><span class="color-box" style="background: #00aaff;"></span>Explorar atractivo funcional/emocional: +30 puntos</li>
+            <li><span class="color-box" style="background: #ff00ff;"></span>Explorar a través del tiempo: Velocidad x3 5s</li>
+        </ul>
+    </div>
+
+    <script>
+        console.log("Juego iniciado: Canvas y script cargados.");
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+
+        const colors = {
+            black: '#000000',
+            white: '#ffffff',
+            red: '#ff0000',
+            blue: '#0000ff',
+            orange: '#ff6f00',
+            brown: '#8b4513',
+            gold: '#ffd700',
+            neonCyan: '#00ffff',
+            powerUp: '#ff00ff'
+        };
+
+        const powerUpTypes = [
+            { id: 1, effect: 'shield', message: '¡Explorar industrias alternativas: Escudo!', color: '#00ff00' },
+            { id: 2, effect: 'slowObstacles', message: '¡Explorar grupos estratégicos dentro del sector: Rocas lentas!', color: '#00ffff' },
+            { id: 3, effect: 'speedBoost1', message: '¡Explorar la cadena de compradores: Velocidad x2!', color: '#ffff00' },
+            { id: 4, effect: 'extraCollectible', message: '¡Explorar ofertas complementarias: Boya extra!', color: '#ff6600' },
+            { id: 5, effect: 'pointsBonus', message: '¡Explorar el atractivo funcional o emocional: +30 puntos!', color: '#00aaff' },
+            { id: 6, effect: 'speedBoost2', message: '¡Explorar a través del tiempo: Velocidad x3!', color: '#ff00ff' }
+        ];
+
+        let ship = { x: 5, y: 35, px: 8, py: 8, speed: 1, shield: false, shieldTime: 0 };
+        let obstacles = [];
+        let collectibles = [];
+        let powerUps = [];
+        let waves = [];
+        let score = 0;
+        let pathsCollected = 0;
+        let phase = 'RED';
+        let gameOver = false;
+        let gameState = 'start'; // Nuevo estado: 'start' o 'playing'
+        let keys = {};
+        let powerUpMessage = '';
+        let powerUpMessageTimer = 0;
+        const effects = { speedBoost1: 0, speedBoost2: 0, shield: 0, slowObstacles: 0, pointsBonus: 0, extraCollectible: 0 };
+        const pixelSize = 8;
+
+        function drawPixel(x, y, color) {
+            ctx.fillStyle = color;
+            ctx.fillRect(x * pixelSize, y * pixelSize, pixelSize, pixelSize);
+        }
+
+        function drawShip() {
+            const sx = ship.x, sy = ship.y;
+            if (ship.shield) {
+                drawPixel(sx - 1, sy, colors.neonCyan);
+                drawPixel(sx + 5, sy, colors.neonCyan);
+                drawPixel(sx + 2, sy + 3, colors.neonCyan);
+            }
+            drawPixel(sx, sy + 2, colors.brown);
+            drawPixel(sx + 1, sy + 2, colors.brown);
+            drawPixel(sx + 2, sy + 2, colors.brown);
+            drawPixel(sx + 3, sy + 2, colors.brown);
+            drawPixel(sx + 4, sy + 2, colors.brown);
+            drawPixel(sx + 1, sy + 1, colors.brown);
+            drawPixel(sx + 3, sy + 1, colors.brown);
+            drawPixel(sx + 2, sy, colors.orange);
+            drawPixel(sx + 3, sy, colors.orange);
+            drawPixel(sx + 2, sy - 1, colors.orange);
+            drawPixel(sx + 3, sy - 1, colors.orange);
+            drawPixel(sx + 2, sy - 2, colors.orange);
+            drawPixel(sx + 1, sy, colors.neonCyan);
+        }
+
+        function drawObstacles() {
+            obstacles.forEach(obs => {
+                const ox = Math.floor(obs.x / pixelSize), oy = Math.floor(obs.y / pixelSize);
+                drawPixel(ox, oy, colors.white);
+                drawPixel(ox + 1, oy, colors.white);
+                drawPixel(ox, oy + 1, colors.white);
+                drawPixel(ox + 1, oy + 1, colors.white);
+                drawPixel(ox + 2, oy, colors.white);
+                drawPixel(ox + 2, oy + 1, colors.white);
+                drawPixel(ox + 1, oy + 2, colors.white);
+            });
+        }
+
+        function drawCollectibles() {
+            collectibles.forEach(col => {
+                const cx = Math.floor(col.x / pixelSize), cy = Math.floor(col.y / pixelSize);
+                drawPixel(cx, cy, colors.gold);
+                drawPixel(cx - 1, cy, colors.gold);
+                drawPixel(cx + 1, cy, colors.gold);
+                drawPixel(cx, cy - 1, colors.gold);
+                drawPixel(cx, cy + 1, colors.gold);
+                drawPixel(cx, cy - 1, colors.neonCyan);
+            });
+        }
+
+        function drawPowerUps() {
+            powerUps.forEach(pu => {
+                const px = Math.floor(pu.x / pixelSize), py = Math.floor(pu.y / pixelSize);
+                const typeColor = powerUpTypes.find(p => p.id === pu.type)?.color || colors.powerUp;
+                drawPixel(px, py, typeColor);
+                drawPixel(px - 1, py, typeColor);
+                drawPixel(px + 1, py, typeColor);
+                drawPixel(px, py - 1, typeColor);
+                drawPixel(px, py + 1, typeColor);
+                drawPixel(px, py, colors.neonCyan);
+            });
+        }
+
+        function drawWaves() {
+            waves.forEach(wave => {
+                const wx = Math.floor(wave.x / pixelSize), wy = Math.floor(wave.y / pixelSize);
+                drawPixel(wx, wy, colors.white);
+                drawPixel(wx + 1, wy, colors.neonCyan);
+                drawPixel(wx + 2, wy, colors.white);
+            });
+        }
+
+        function drawBackground() {
+            const gradient = ctx.createLinearGradient(0, 0, canvas.width, 0);
+            gradient.addColorStop(0, colors.red);
+            gradient.addColorStop(Math.min(ship.x / 100 + 0.3, 1), colors.blue);
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            if (gameState === 'playing') drawWaves();
+        }
+
+        function drawStartScreen() {
+            ctx.font = '16px monospace';
+            ctx.fillStyle = '#ff00ff';
+            ctx.textAlign = 'center';
+            ctx.shadowColor = '#000';
+            ctx.shadowBlur = 4;
+            ctx.fillText('PRESIONA ESPACIO PARA INICIAR', canvas.width / 2, canvas.height / 2 + 50);
+            ctx.shadowBlur = 0;
+        }
+
+        function drawPowerUpMessage() {
+            if (powerUpMessageTimer > 0) {
+                ctx.font = '16px monospace';
+                ctx.fillStyle = '#ff00ff';
+                ctx.textAlign = 'center';
+                ctx.shadowColor = '#000';
+                ctx.shadowBlur = 4;
+                ctx.fillText(powerUpMessage, canvas.width / 2, 40);
+                ctx.shadowBlur = 0;
+                powerUpMessageTimer--;
+            }
+        }
+
+        function generateObstacle() {
+            const y = Math.floor(Math.random() * 50) + 10;
+            obstacles.push({ x: 100 * pixelSize, y: y * pixelSize, speed: 0.3 * pixelSize });
+        }
+
+        function generateCollectible() {
+            const y = Math.floor(Math.random() * 50) + 10;
+            collectibles.push({ x: 100 * pixelSize + Math.random() * 200, y: y * pixelSize, speed: 0.5 * pixelSize });
+        }
+
+        function generatePowerUp() {
+            const y = Math.floor(Math.random() * 50) + 10;
+            const type = powerUpTypes[Math.floor(Math.random() * powerUpTypes.length)];
+            powerUps.push({
+                x: 100 * pixelSize + Math.random() * 200,
+                y: y * pixelSize,
+                speed: 0.5 * pixelSize,
+                type: type.id
+            });
+        }
+
+        function generateWave() {
+            const y = Math.floor(Math.random() * 10) + 55;
+            waves.push({ x: 100 * pixelSize, y: y * pixelSize, speed: 0.4 * pixelSize });
+        }
+
+        function update() {
+            if (gameOver || gameState !== 'playing') return;
+
+            for (let key in effects) {
+                if (effects[key] > 0) effects[key]--;
+            }
+            let baseSpeed = 1;
+            if (effects.speedBoost1 > 0) baseSpeed = 2;
+            if (effects.speedBoost2 > 0) baseSpeed = 3;
+            ship.speed = baseSpeed;
+            ship.shield = effects.shield > 0;
+
+            if ((keys.ArrowUp || keys['w']) && ship.y > 2) ship.y -= ship.speed;
+            if ((keys.ArrowDown || keys['s']) && ship.y < 70) ship.y += ship.speed;
+            if ((keys.ArrowLeft || keys['a']) && ship.x > 0) ship.x -= ship.speed;
+            if ((keys.ArrowRight || keys['d']) && ship.x < 90) ship.x += ship.speed;
+
+            obstacles.forEach(obs => {
+                obs.x -= obs.speed * (effects.slowObstacles > 0 ? 0.5 : 1);
+            });
+            collectibles.forEach(col => col.x -= col.speed);
+            powerUps.forEach(pu => pu.x -= pu.speed);
+            waves.forEach(wave => wave.x -= wave.speed);
+
+            obstacles = obstacles.filter(obs => {
+                if (obs.x < (ship.x + 5) * pixelSize && obs.x + 24 > ship.x * pixelSize &&
+                    obs.y < (ship.y + 3) * pixelSize && obs.y + 24 > ship.y * pixelSize) {
+                    if (!ship.shield) {
+                        gameOver = true;
+                        document.getElementById('ui').textContent = `SCORE: ${score.toString().padStart(3, '0')} | PHASE: ${phase} OCEAN | PATHS: ${pathsCollected}/6`;
+                        document.getElementById('game-message').innerHTML = `GAME OVER! SCORE: ${score.toString().padStart(3, '0')}<br>¡Chocaste contra una roca! No lograste llegar al Océano Azul. Intenta de nuevo para innovar como Rappi.<br>R TO RESTART`;
+                        document.getElementById('game-message').style.display = 'block';
+                        return false;
+                    }
+                    return false;
+                }
+                return obs.x > -24;
+            });
+
+            collectibles = collectibles.filter(col => {
+                if (col.x < (ship.x + 3) * pixelSize && col.x + 16 > ship.x * pixelSize &&
+                    col.y < (ship.y + 2) * pixelSize && col.y + 16 > ship.y * pixelSize) {
+                    score += 20;
+                    phase = score >= 100 ? 'BLUE' : 'RED';
+                    document.getElementById('ui').textContent = `SCORE: ${score.toString().padStart(3, '0')} | PHASE: ${phase} OCEAN | PATHS: ${pathsCollected}/6`;
+                    return false;
+                }
+                return col.x > -16;
+            });
+
+            powerUps = powerUps.filter(pu => {
+                if (pu.x < (ship.x + 3) * pixelSize && pu.x + 16 > ship.x * pixelSize &&
+                    pu.y < (ship.y + 2) * pixelSize && pu.y + 16 > ship.y * pixelSize) {
+                    pathsCollected++;
+                    const pType = powerUpTypes.find(p => p.id === pu.type);
+                    if (pType) {
+                        switch (pType.effect) {
+                            case 'speedBoost1':
+                                effects.speedBoost1 = 600;
+                                break;
+                            case 'speedBoost2':
+                                effects.speedBoost2 = 300;
+                                break;
+                            case 'shield':
+                                effects.shield = 600;
+                                break;
+                            case 'pointsBonus':
+                                score += 30;
+                                break;
+                            case 'slowObstacles':
+                                effects.slowObstacles = 600;
+                                break;
+                            case 'extraCollectible':
+                                collectibles.push({
+                                    x: (ship.x + 10) * pixelSize,
+                                    y: ship.y * pixelSize,
+                                    speed: 0.5 * pixelSize
+                                });
+                                break;
+                        }
+                        powerUpMessage = pType.message;
+                        powerUpMessageTimer = 180;
+                    }
+                    phase = score >= 100 ? 'BLUE' : 'RED';
+                    document.getElementById('ui').textContent = `SCORE: ${score.toString().padStart(3, '0')} | PHASE: ${phase} OCEAN | PATHS: ${pathsCollected}/6`;
+                    return false;
+                }
+                return pu.x > -16;
+            });
+
+            waves = waves.filter(wave => wave.x > -24);
+
+            if (Math.random() < 0.015) generateObstacle();
+            if (Math.random() < 0.01) generateCollectible();
+            if (Math.random() < 0.005) generatePowerUp();
+            if (Math.random() < 0.04) generateWave();
+
+            if (score >= 150 && pathsCollected >= 6) {
+                gameOver = true;
+                document.getElementById('ui').textContent = `SCORE: ${score.toString().padStart(3, '0')} | PHASE: ${phase} OCEAN | PATHS: ${pathsCollected}/6`;
+                document.getElementById('game-message').innerHTML = `VICTORY! BLUE OCEAN REACHED!<br>Como Rappi en nuestra revista digital, usaste las 6 Vías para cruzar del Océano Rojo (competitivo) al Azul (innovador), con colores azul, naranja y blanco. ¡Explora más artículos en la edición!<br>R TO RESTART`;
+                document.getElementById('game-message').style.display = 'block';
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawBackground();
+            if (gameState === 'start') {
+                drawStartScreen();
+            } else {
+                drawShip();
+                drawObstacles();
+                drawCollectibles();
+                drawPowerUps();
+                drawPowerUpMessage();
+            }
+        }
+
+        function gameLoop() {
+            console.log("Game loop corriendo...");
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.addEventListener('keydown', e => {
+            keys[e.key] = true;
+            console.log(`Tecla presionada: ${e.key}`);
+            if (e.key === ' ' && gameState === 'start') {
+                gameState = 'playing';
+                document.getElementById('instructions').style.display = 'none';
+                setInterval(generateObstacle, 3000);
+                setInterval(generateCollectible, 4000);
+                setInterval(generatePowerUp, 6000);
+                setInterval(generateWave, 1500);
+                console.log("Juego iniciado tras presionar ESPACIO");
+            }
+            if ((e.key === 'r' || e.key === 'R') && gameOver && gameState === 'playing') {
+                ship = { x: 5, y: 35, px: 8, py: 8, speed: 1, shield: false, shieldTime: 0 };
+                obstacles = []; collectibles = []; powerUps = []; waves = [];
+                score = 0; pathsCollected = 0; phase = 'RED'; gameOver = false;
+                powerUpMessage = ''; powerUpMessageTimer = 0;
+                for (let key in effects) effects[key] = 0;
+                document.getElementById('ui').textContent = `SCORE: 000 | PHASE: RED OCEAN | PATHS: 0/6`;
+                document.getElementById('game-message').style.display = 'none';
+                console.log("Juego reiniciado");
+            }
+        });
+
+        window.addEventListener('keyup', e => {
+            keys[e.key] = false;
+            console.log(`Tecla liberada: ${e.key}`);
+        });
+
+        window.onload = function() {
+            console.log("Ventana cargada, mostrando pantalla de inicio...");
+            gameLoop();
+        };
+    </script>
+</body>
+</html>
